@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Add Memeboard</title>
+<script src="https://res.cdn.office.net/teams-js/2.34.0/js/MicrosoftTeams.min.js"></script></head>
+<body style="font-family:sans-serif;background:#fff;color:#111;padding:16px">
+<p>Press Save to add the Memeboard tab.</p>
+<script>
+microsoftTeams.app.initialize().then(() => {
+  const url = new URL('./', location.href).href;
+  microsoftTeams.pages.config.registerOnSaveHandler(event => {
+    microsoftTeams.pages.config.setConfig({ entityId: 'memeboard', contentUrl: url, websiteUrl: url, suggestedDisplayName: 'Memeboard' })
+      .then(() => event.notifySuccess(), e => event.notifyFailure(String(e)));
+  });
+  microsoftTeams.pages.config.setValidityState(true);
+});
+</script>
+</body>
+</html>

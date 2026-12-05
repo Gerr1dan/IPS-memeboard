@@ -399,5 +399,14 @@ document.addEventListener('keydown', e => {
   if (pad) { e.preventDefault(); play(pad); }
 });
 </script>
+<script>
+// Inside Teams the page is framed and has to report that it loaded.
+if (window.parent !== window) {
+  const sdk = document.createElement('script');
+  sdk.src = 'https://res.cdn.office.net/teams-js/2.34.0/js/MicrosoftTeams.min.js';
+  sdk.onload = () => microsoftTeams.app.initialize().catch(() => {});
+  document.head.append(sdk);
+}
+</script>
 </body>
 </html>
