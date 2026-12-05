@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meme Soundboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#12151a; --paper:#dde2e4; --pad:#fbfcfc; --hot:#ff4b1f; --flash:#ffd21f;
+  --display:"Bowlby One","Arial Black",Impact,sans-serif;
+  --mono:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--mono);font-size:15px;line-height:1.45}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,9vw,84px);line-height:.9;margin:0;text-transform:uppercase;letter-spacing:-.01em}
+h1 span{color:var(--hot)}
+.tagline{margin:10px 0 0;max-width:34ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.controls label{display:flex;align-items:center;gap:10px;font-weight:700;text-transform:uppercase;font-size:13px}
+input[type=range]{width:140px;accent-color:var(--hot)}
+.btn{font:inherit;font-weight:700;text-transform:uppercase;font-size:13px;background:var(--ink);color:var(--paper);border:3px solid var(--ink);padding:8px 14px;cursor:pointer}
+.btn:hover{background:var(--hot);color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:16px}
+.cell{display:flex;flex-direction:column;min-width:0}
+.cell.hero{grid-column:span 2;grid-row:span 2}
+.cell.drop .pad,.cell.drop .addpad{background:var(--flash)}
+.tools{display:flex;gap:10px;margin-top:10px;min-height:24px}
+.tool{font:inherit;font-size:11px;font-weight:700;text-transform:uppercase;background:none;border:0;border-bottom:2px solid var(--ink);color:var(--ink);padding:0;cursor:pointer}
+.tool:hover{color:var(--hot);border-color:var(--hot)}
+.addpad{flex:1;min-height:128px;background:transparent;color:var(--ink);border:3px dashed var(--ink);cursor:pointer;font:inherit;font-weight:700;text-transform:uppercase;font-size:13px;padding:10px}
+.pad{flex:1;min-width:0;min-height:128px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;text-align:left;
+  background:var(--pad);color:var(--ink);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:10px 12px;cursor:pointer;
+  font:inherit;transition:transform .06s,box-shadow .06s}
+.pad:hover{background:#fff}
+.pad:active,.pad.hit{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+.pad.hit{background:var(--flash)}
+.key{font-weight:700;font-size:12px;border:2px solid var(--ink);min-width:24px;height:24px;display:inline-grid;place-items:center;padding:0 5px;text-transform:uppercase;background:var(--paper)}
+.name{font-family:var(--display);font-size:17px;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere}
+.pad.hero{background:var(--hot);padding:16px}
+.pad.hero.hit{background:var(--flash)}
+.hero .name{font-size:clamp(34px,7vw,64px);line-height:.95}
+.hero .key{background:var(--pad)}
+.cell[hidden],.tool[hidden],.btn[hidden]{display:none}
+.edit-tools{display:none;flex-wrap:wrap}
+.editing .edit-tools{display:flex}
+.edit-tools .tool{font-size:13px;min-width:24px;min-height:24px}
+.editing .play-tools,.editing .addpad{display:none}
+.editing .cell{cursor:grab}
+.editing .pad{border-style:dashed;cursor:grab}
+.editing .cell.off .pad{opacity:.35}
+.status{min-height:24px;margin:20px 0 0;font-weight:700;color:#b3260c}
+@media (max-width:420px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){.pad{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Meme<br><span>Sound</span>board</h1>
+      <p class="tagline">Tap a pad or press its key. Swap in your own clip on any pad; your clips and layout stay in this browser.</p>
+    </div>
+    <div class="controls">
+      <label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="80"></label>
+      <button class="btn" id="stop" type="button">Stop all</button>
+      <button class="btn" id="edit" type="button" aria-pressed="false">Edit layout</button>
+      <button class="btn" id="resetLayout" type="button" hidden>Reset layout</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </main>
+</div>
+<input type="file" id="file" accept="audio/*" hidden>
+<input type="file" id="fileAdd" accept="audio/*" multiple hidden>
+
+<script>
+// [file in sounds/, label on the pad]. Add a clip: drop the MP3 in sounds/ and add a line.
+const SOUNDS = [
+  ['fuuuck','FUUUCK'],
+  ['fahhh','Fahhh'],
+  ['bruh','Bruh'],
+  ['mlg-airhorn','MLG airhorn'],
+  ['vine-boom','Vine boom'],
+  ['oh-hell-nah','Oh hell nah'],
+  ['eyo-wtf','Eyo WTF'],
+  ['oh-my-god','Oh my god'],
+  ['oh-no-no-no-laugh','Oh no no no'],
+  ['gay','Gay!'],
+  ['huh-cat','Huh? cat'],
+  ['anime-wow','Anime wow'],
+  ['shocked','Shocked'],
+  ['meme-scream','AAAAH'],
+  ['nuagghhhh','Nuagghhhh'],
+  ['fighter-yell','Fighter yell'],
+  ['metal-gear-alert','Metal Gear alert'],
+  ['roblox-oof','Roblox oof'],
+  ['minecraft-hurt','Minecraft hurt'],
+  ['punch','Punch'],
+  ['bone-crack','Bone crack'],
+  ['sad-trombone','Sad trombone'],
+  ['dun-dun-dunnn','Dun dun dunnn'],
+  ['record-scratch','Record scratch'],
+  ['wrong-buzzer','Wrong!'],
+  ['crickets','Crickets'],
+  ['camera-shutter','Camera snap'],
+  ['whoopee-cushion','Whoopee'],
+  ['bark-fart','Bark fart'],
+  ['earblast','Earblast'],
+  ['mystery-clip','Mystery clip'],
+];
+const KEYS = '1234567890qwertyuiopasdghjklzxcvbn';
+
+const grid = document.getElementById('grid');
+const statusEl = document.getElementById('status');
+let ctx, master;
+let volume = 0.8;
+let generation = 0;               // bumped by Stop all, so clips still loading stay silent
+const live = new Set();
+const cache = new Map();
+
+const CUSTOM_KEYS = KEYS.slice(SOUNDS.length - 1) + 'm';
+const pads = [];
+const addCell = document.createElement('div');
+addCell.className = 'cell';
+addCell.innerHTML = '<button class="addpad" type="button">+ Add your own clip</button>';
+grid.append(addCell);
+
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (tag === 'button') e.type = 'button';
+  return e;
+}
+
+function addPad(pad) {
+  const cell = make('div', 'cell');
+  pad.el = make('button', 'pad');
+  pad.el.setAttribute('aria-keyshortcuts', pad.key);
+  pad.el.append(make('span', 'key', pad.key), make('span', 'name', pad.label));
+  const tools = make('div', 'tools play-tools');
+  const swap = make('button', 'tool', 'Swap clip');
+  pad.undo = make('button', 'tool', pad.file ? 'Reset' : 'Remove');
+  pad.undo.hidden = !!pad.file;
+  tools.append(swap, pad.undo);
+  const edit = make('div', 'tools edit-tools');
+  const tool = (text, label, fn) => {
+    const b = make('button', 'tool', text);
+    b.setAttribute('aria-label', label + ' ' + pad.label);
+    b.addEventListener('click', () => { fn(); b.focus(); });
+    edit.append(b);
+    return b;
+  };
+  tool('←', 'Move earlier:', () => step(pad, -1));
+  tool('→', 'Move later:', () => step(pad, 1));
+  pad.sizeBtn = tool('Big', 'Resize', () => { setBig(pad, !pad.big); saveLayout(); });
+  pad.hideBtn = tool('Hide', 'Show or hide', () => { setHidden(pad, !pad.off); saveLayout(); });
+  cell.append(pad.el, tools, edit);
+  cell.draggable = editing;
+  cell.addEventListener('dragstart', e => { dragged = pad; e.dataTransfer.setData('text/plain', pad.id); });
+  cell.addEventListener('dragend', () => { dragged = null; });
+  grid.insertBefore(cell, addCell);
+  pad.cell = cell;
+  setBig(pad, pad.id === SOUNDS[0][0]);
+  setHidden(pad, false);
+  pad.el.addEventListener('click', () => play(pad));
+  swap.addEventListener('click', () => { target = pad; $('file').click(); });
+  pad.undo.addEventListener('click', () => {
+    dbDo('readwrite', st => st.delete(pad.id));
+    pad.custom = null;
+    if (pad.file) { pad.undo.hidden = true; return; }
+    pads.splice(pads.indexOf(pad), 1);
+    cell.remove();
+    saveLayout();
+  });
+  pads.push(pad);
+  return pad;
+}
+
+/* ---------- layout: order, size and hidden pads, saved per browser ---------- */
+var editing = false, dragged = null;
+const LAYOUT = 'ips-memeboard-layout';
+
+function setBig(pad, big) {
+  pad.big = big;
+  pad.cell.classList.toggle('hero', big);
+  pad.el.classList.toggle('hero', big);
+  pad.sizeBtn.textContent = big ? 'Small' : 'Big';
+}
+function setHidden(pad, off) {
+  pad.off = off;
+  pad.cell.classList.toggle('off', off);
+  pad.cell.hidden = off && !editing;
+  pad.hideBtn.textContent = off ? 'Show' : 'Hide';
+}
+const inOrder = () => [...grid.children].map(c => pads.find(p => p.cell === c)).filter(Boolean);
+
+function saveLayout() {
+  const list = inOrder();
+  try {
+    localStorage.setItem(LAYOUT, JSON.stringify({
+      order: list.map(p => p.id),
+      big: list.filter(p => p.big).map(p => p.id),
+      hidden: list.filter(p => p.off).map(p => p.id),
+    }));
+  } catch (e) { statusEl.textContent = 'This browser will not save your layout.'; }
+}
+function applyLayout() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(LAYOUT)); } catch (e) {}
+  if (!saved) return;
+  saved.order.forEach(id => {
+    const pad = pads.find(p => p.id === id);
+    if (pad) grid.insertBefore(pad.cell, addCell);
+  });
+  // pads added after the layout was saved go to the end, at their default size
+  pads.filter(p => !saved.order.includes(p.id)).forEach(p => grid.insertBefore(p.cell, addCell));
+  pads.forEach(p => {
+    if (saved.order.includes(p.id)) setBig(p, saved.big.includes(p.id));
+    setHidden(p, saved.hidden.includes(p.id));
+  });
+}
+function step(pad, dir) {
+  const list = inOrder();
+  const other = list[list.indexOf(pad) + dir];
+  if (!other) return;
+  grid.insertBefore(pad.cell, dir < 0 ? other.cell : other.cell.nextSibling);
+  saveLayout();
+}
+function setEditing(on) {
+  editing = on;
+  grid.classList.toggle('editing', on);
+  const btn = document.getElementById('edit');
+  btn.textContent = on ? 'Done' : 'Edit layout';
+  btn.setAttribute('aria-pressed', on);
+  document.getElementById('resetLayout').hidden = !on;
+  pads.forEach(p => { p.cell.draggable = on; setHidden(p, p.off); });
+}
+document.getElementById('edit').addEventListener('click', () => setEditing(!editing));
+document.getElementById('resetLayout').addEventListener('click', () => {
+  try { localStorage.removeItem(LAYOUT); } catch (e) {}
+  pads.forEach(p => {
+    grid.insertBefore(p.cell, addCell);   // pads[] is still in the original order
+    setBig(p, p.id === SOUNDS[0][0]);
+    setHidden(p, false);
+  });
+});
+
+SOUNDS.forEach(([file, label], i) =>
+  addPad({ id: file, file, label, key: i === 0 ? 'f' : KEYS[i - 1], custom: null }));
+
+/* ---------- your own clips, kept in IndexedDB when the browser allows it ---------- */
+function dbDo(mode, fn) {
+  return new Promise((res, rej) => {
+    const open = indexedDB.open('memeboard-clips', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('clips', { keyPath: 'id' });
+    open.onerror = () => rej(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('clips', mode);
+      const req = fn(tx.objectStore('clips'));
+      tx.oncomplete = () => res(req.result);
+      tx.onerror = () => rej(tx.error);
+    };
+  }).catch(e => console.warn('Clip storage unavailable', e));
+}
+
+const decode = blob => blob.arrayBuffer()
+  .then(data => new Promise((res, rej) => audio().decodeAudioData(data, res, rej)));
+
+function nextKey() {
+  const used = new Set(pads.map(p => p.key));
+  return [...CUSTOM_KEYS].find(k => !used.has(k)) || '';
+}
+
+async function useFile(file, pad) {
+  if (file.size > 8 * 1024 * 1024) { statusEl.textContent = 'That file is over 8 MB.'; return; }
+  try { await decode(file); }
+  catch (e) { statusEl.textContent = 'Could not read ' + file.name + '.'; return; }
+  if (!pad) {
+    const label = file.name.replace(/\.[^.]+$/, '').slice(0, 28) || 'Clip';
+    pad = addPad({ id: 'u' + Date.now() + Math.random().toString(36).slice(2), file: null, label, key: nextKey(), custom: null });
+  }
+  pad.custom = file;
+  pad.undo.hidden = false;
+  saveLayout();
+  statusEl.textContent = '';
+  await dbDo('readwrite', st => st.put({ id: pad.id, label: pad.label, blob: file }));
+}
+
+let target = null;
+const $ = id => document.getElementById(id);
+$('file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) useFile(f, target); });
+$('fileAdd').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) await useFile(f);
+});
+addCell.firstChild.addEventListener('click', () => $('fileAdd').click());
+
+grid.addEventListener('dragover', e => {
+  e.preventDefault();
+  const cell = e.target.closest('.cell');
+  grid.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+  if (cell && (!dragged || cell !== addCell)) cell.classList.add('drop');
+});
+grid.addEventListener('dragleave', e => {
+  if (!grid.contains(e.relatedTarget)) grid.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+});
+grid.addEventListener('drop', async e => {
+  e.preventDefault();
+  grid.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+  const pad = pads.find(p => p.cell === e.target.closest('.cell'));
+  if (dragged) {
+    if (pad && pad !== dragged) {
+      const list = inOrder();
+      const after = list.indexOf(dragged) < list.indexOf(pad);
+      grid.insertBefore(dragged.cell, after ? pad.cell.nextSibling : pad.cell);
+      saveLayout();
+    }
+    dragged = null;
+    return;
+  }
+  const files = [...e.dataTransfer.files];
+  if (pad && files[0]) return useFile(files[0], pad);
+  for (const f of files) await useFile(f);
+});
+
+dbDo('readonly', st => st.getAll()).then(records => (records || []).forEach(r => {
+  let pad = pads.find(p => p.id === r.id);
+  if (!pad) pad = addPad({ id: r.id, file: null, label: r.label, key: nextKey(), custom: null });
+  pad.custom = r.blob;
+  pad.undo.hidden = false;
+})).then(applyLayout);
+
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = volume;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function load(file) {
+  if (!cache.has(file)) {
+    const buffer = fetch('sounds/' + file + '.mp3')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(data => new Promise((res, rej) => audio().decodeAudioData(data, res, rej)));
+    buffer.catch(() => cache.delete(file));
+    cache.set(file, buffer);
+  }
+  return cache.get(file);
+}
+
+async function play(pad) {
+  const c = audio();
+  const started = generation;
+  pad.el.classList.add('hit');
+  setTimeout(() => pad.el.classList.remove('hit'), 180);
+  try {
+    const buffer = await (pad.custom ? decode(pad.custom) : load(pad.file));
+    if (started !== generation) return;
+    const source = c.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master);
+    source.onended = () => live.delete(source);
+    live.add(source);
+    source.start();
+    statusEl.textContent = '';
+  } catch (e) {
+    console.error(e);
+    statusEl.textContent = 'Could not play ' + pad.label + '.';
+  }
+}
+
+document.getElementById('stop').addEventListener('click', () => {
+  generation++;
+  live.forEach(s => s.stop());
+  live.clear();
+});
+document.getElementById('vol').addEventListener('input', e => {
+  volume = e.target.value / 100;
+  if (master) master.gain.value = volume;
+});
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  const pad = pads.find(p => p.key === e.key.toLowerCase() && !p.off);
+  if (pad) { e.preventDefault(); play(pad); }
+});
+</script>
+</body>
+</html>
