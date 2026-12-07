@@ -1,0 +1,25 @@
+name: Suggest a sound
+description: Ask for a new clip on the memeboard
+title: "Sound request: "
+labels: ["sound-request"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Sound name
+      description: What should the pad say?
+      placeholder: Vine boom
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the clip
+      description: YouTube, MyInstants or any page where the sound can be heard
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it belong?
+      description: Optional. When would you hit this pad?
